@@ -28,8 +28,12 @@ const LEFTOVER_CURSOR_PATTERNS = [
   { label: "unreplaced AskQuestion", re: /\bAskQuestion\b/ },
   { label: "unreplaced .cursor/skills/", re: /\.cursor\/skills\// },
   { label: "unreplaced ~/.cursor/plugins/", re: /~\/\.cursor\/plugins\// },
+  { label: "unreplaced ~/.cursor/projects/", re: /~\/\.cursor\/projects\// },
   { label: "unreplaced .cursor/worktrees/", re: /\.cursor\/worktrees\// },
+  { label: "unreplaced agent-transcripts/", re: /`agent-transcripts\/`/ },
   { label: "unreplaced pstack-models.mdc", re: /pstack-models\.mdc/ },
+  { label: "unreplaced Cursor -fast model slug", re: /\bclaude-[a-z]+-\d[^\s`,.)]*-fast\b/ },
+  { label: "broken mechanical rewrite in help text", re: /the `schedule` tool and `\/agy-customizations` are Cursor built-ins|Custom Modes and the `schedule` tool are Cursor features|Cursor's the `schedule`/ },
   { label: "leftover Claude Code install guidance", re: /\bClaude Code\b/ },
 ];
 
@@ -77,6 +81,9 @@ for (const full of scanTargets) {
         fail(`${label} in ${rel}: matched ${JSON.stringify(match[0])}`);
       }
     }
+    if (rel !== "pstack/skills/setup-pstack/SKILL.md" && /`swarm workers`/.test(text)) {
+      fail(`unrenamed \`swarm workers\` role reference in ${rel}`);
+    }
   }
 }
 
@@ -100,8 +107,8 @@ if (!existsSync(manifestPath)) {
     if (!manifest.logo || !existsSync(join(PLUGIN, manifest.logo))) {
       fail(`plugin.json logo missing on disk: ${JSON.stringify(manifest.logo)}`);
     }
-    if (typeof manifest.repository !== "string" || !manifest.repository.includes("paul-0320")) {
-      fail(`plugin.json repository should point to paul-0320 fork, got ${JSON.stringify(manifest.repository)}`);
+    if (typeof manifest.repository !== "string" || !manifest.repository.includes("jaehunshin-git/pstack-antigravity")) {
+      fail(`plugin.json repository should point to jaehunshin-git/pstack-antigravity fork, got ${JSON.stringify(manifest.repository)}`);
     }
   }
 }
@@ -183,6 +190,16 @@ for (const full of agentFiles) {
   }
   if (!/^tools:\s*\[/m.test(fm)) {
     fail(`${rel} missing Antigravity 'tools: [...]' frontmatter`);
+  } else {
+    const toolsLine = fm.match(/^tools:\s*\[([^\]]*)\]/m)?.[1] ?? "";
+    const tools = toolsLine.split(",").map((s) => s.trim()).filter(Boolean);
+    if (tools.includes("invoke_subagent")) {
+      for (const req of ["send_message", "manage_subagents"]) {
+        if (!tools.includes(req)) {
+          fail(`${rel} declares invoke_subagent in tools without ${req}`);
+        }
+      }
+    }
   }
 }
 

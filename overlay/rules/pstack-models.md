@@ -43,9 +43,26 @@ arena cross-judge pool: auto
 
 ## Running workers in Antigravity
 
-### Built-in `swarm` (model-pinned workers, isolated workspaces, and panels)
+Choose the lighter tool that satisfies the seat's model and coordination needs:
 
-Use Antigravity's built-in `swarm` tool whenever a role needs a specific model slug, parallel fan-out (`/pstack-swarm`, `/arena`, `/interrogate`), or an isolated workspace. Built-in `swarm` workers do not automatically load `agents/poteto-agent.md`, so include the plugin's `poteto-mode` file paths in the first line of the brief:
+- **Use `invoke_subagent` by default** for single-seat playbook delegations whose configured role resolves to `inherit-parent` or `auto` (including isolated workspaces via `Workspace: "share"` or `"branch"`), and for helper subagents (`comment-sicko`, `research`, `browser`, `image-generator`). This avoids spinning up a message-board `swarm` session for routine single-seat work.
+- **Reserve built-in `swarm`** (Preview & Quota Heavy) for multi-vendor panels (`/arena`, `/interrogate`, cross-vendor judging), explicit parallel fan-out coordination (`/pstack-swarm`), or a single-seat role where the user explicitly pinned a specific model slug different from the parent session model.
+
+### Helper and single-seat subagents (`invoke_subagent`)
+
+| Purpose | Call |
+| --- | --- |
+| Playbook delegate following `poteto-mode` (`inherit-parent` / `auto`) | `invoke_subagent(TypeName: "poteto-agent", Role: "<2-5 word role>", Prompt: "Read <pstack>/skills/poteto-mode/worker.md and <pstack>/docs/harness/antigravity.md before anything else.\n...", Workspace: "inherit"\|"share"\|"branch")` |
+| Comment removal (`/no-comments`) | `invoke_subagent(TypeName: "comment-sicko", ...)` |
+| Lightweight read-only research | `invoke_subagent(TypeName: "research", ...)` |
+| Browser verification (`/visual-parity`, UI proof) | `invoke_subagent(TypeName: "browser", Model: "flash", ...)` |
+| Diagram or image generation (`/teach`) | `invoke_subagent(TypeName: "image-generator", ...)` |
+
+After calling `invoke_subagent`, stop calling tools and wait for the completion notification. Continue an active subagent with `send_message`, or stop one with `manage_subagents(Action: "kill", ConversationIds: [...])`.
+
+### Built-in `swarm` (multi-vendor panels and model-pinned seats)
+
+Use Antigravity's built-in `swarm` tool when a role pins a specific model slug or runs a multi-vendor panel (`/arena`, `/interrogate`, `/pstack-swarm`). Built-in `swarm` workers do not automatically load `agents/poteto-agent.md`, so include the plugin's `poteto-mode` file paths in the first line of the brief:
 
 ```text
 swarm{action:"title", title:"<task title>"}
@@ -54,16 +71,6 @@ swarm{action:"add", name:"<worker-name>", model:"<slug-or-omit-for-inherit-paren
 
 - Use `workspace:"share"` for code-writing workers that need an isolated working copy sharing the repository, or `workspace:"branch"` for full clone isolation (such as competing `arena` or `interrogate` candidates).
 - Use `workspace:"inherit"` for read-only reviewers and verifiers, explicitly instruct them not to create or edit files, and check `git status` afterward.
-- Coordinate live workers with `post_message`, `read_board`, and `swarm_wait`. Land a worker's changes before calling `swarm{action:"kill", name:"<worker-name>"}`, because `kill` removes its workspace.
-
-### Helper subagents (`invoke_subagent`)
-
-| Purpose | Call |
-| --- | --- |
-| Playbook delegate following `poteto-mode` | `invoke_subagent(TypeName: "poteto-agent", Role: "<2-5 word role>", Prompt: "Read <pstack>/skills/poteto-mode/worker.md and <pstack>/docs/harness/antigravity.md before anything else.\n...", Workspace: "inherit"\|"share"\|"branch")` |
-| Comment removal (`/no-comments`) | `invoke_subagent(TypeName: "comment-sicko", ...)` |
-| Lightweight read-only research | `invoke_subagent(TypeName: "research", ...)` |
-| Browser verification (`/visual-parity`, UI proof) | `invoke_subagent(TypeName: "browser", Model: "flash", ...)` |
-| Diagram or image generation (`/teach`) | `invoke_subagent(TypeName: "image-generator", ...)` |
-
-After calling `invoke_subagent`, stop calling tools and wait for the completion notification. Continue an active subagent with `send_message`, or stop one with `manage_subagents(Action: "kill", ConversationIds: [...])`.
+- Board tools (`post_message`, `read_board`, `swarm_wait`) appear on the turn *after* the first `swarm{action:"add"}`. Add all parallel workers in one turn and end the turn.
+- If a worker hits quota exhaustion, switch its model with `swarm{action:"model", name:"<worker-name>", model:"<fallback-slug>"}` (or omit `model` to inherit the parent session model) rather than calling `kill` and re-`add`, so its conversation and workspace stay intact.
+- Land a worker's changes (merge or cherry-pick) before calling `swarm{action:"kill", name:"<worker-name>"}`, because `kill` permanently removes its workspace.

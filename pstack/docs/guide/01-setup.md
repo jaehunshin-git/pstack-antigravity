@@ -7,7 +7,7 @@ In this page you install the plugin, pick which models pstack uses, and run your
 In a terminal, clone the Antigravity port repository and install the plugin:
 
 ```bash
-git clone https://github.com/paul-0320/pstack-antigravity.git
+git clone https://github.com/jaehunshin-git/pstack-antigravity.git
 agy plugin validate ./pstack-antigravity/pstack --strict
 agy plugin install ./pstack-antigravity/pstack
 agy plugin list
@@ -29,7 +29,7 @@ The defaults are the same as the `large` budget. Code, prose, and judgment run o
 
 You only override what you care about. A role with no line in the rule keeps the skill's default. To restore a default, delete that role's line. A rerun of `/setup-pstack` keeps any role whose model differs from the default. When a default changes, a rule written before the change still pins the old default until you run `/setup-pstack` again. That run replaces the old defaults it recognizes, tells you which, and keeps your other choices. To drop a pin it does not recognize, delete that role's line or the file first.
 
-You might be wondering what happens if you use Auto. Set a role to `inherit-parent` or `auto` and pstack omits the subagent `model` field, so the subagent inherits your parent chat model. Both values mean the same thing, and neither is a model slug. For a panel role the value is a list, and one subagent runs per entry, so the list length sets the panel size. Setup also configures `swarm workers`, the default model for every `/pstack-swarm` worker unless a race names a model for each arm.
+You might be wondering what happens if you use Auto. Set a role to `inherit-parent` or `auto` and pstack omits the subagent `model` field, so the subagent inherits your parent chat model. Both values mean the same thing, and neither is a model slug. For a panel role the value is a list, and one subagent runs per entry, so the list length sets the panel size. Setup also configures `pstack-swarm workers`, the default model for every `/pstack-swarm` worker unless a race names a model for each arm.
 
 ## Accept the verification offers, or don't
 

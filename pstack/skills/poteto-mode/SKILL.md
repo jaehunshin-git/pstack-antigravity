@@ -85,17 +85,11 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Use `subagent_type: "poteto-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `pstack-swarm`) set their own `subagent_type`. Respect it.
+**Use `invoke_subagent(TypeName: "poteto-agent")` for single-seat playbook delegations (and built-in `swarm` when pinning a specific model slug or running multi-vendor panels).** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`arena`, `interrogate`, `pstack-swarm`) set their own worker layout. Respect it.
 
-**Defaults for every `Task` call.** `run_in_background: true`, agent mode (readonly strips MCP), file pointers not inlined context, and an explicit model per role, Project workers included. `/setup-pstack` writes `~/.gemini/config/pstack-models.md`, whose per-role lines override the defaults below and the role models in the routed skills (`arena`, `pstack-swarm`, `interrogate`). A role with no line keeps its default. A line of `inherit-parent` or `auto` runs the role on the parent model, so omit `model` and spawn `generalPurpose`, because `poteto-agent` defaults to Opus 5.5. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`. If the rule has no `# defaults: 3` line, an older setup wrote it. Keep honoring its lines, and tell the user once per session to rerun `/setup-pstack`.
+**Defaults for every worker spawn.** Workers run in the background by default; pass file pointers rather than inlined context, and check `~/.gemini/config/pstack-models.md` first (falling back to `rules/pstack-models.md`). Each code playbook reads its own role line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and routine or verification fan-outs read `pstack-swarm workers`. When a single-seat role resolves to `inherit-parent` or `auto`, run it via lightweight `invoke_subagent(TypeName: "poteto-agent", Workspace: "inherit"|"share"|"branch")` instead of opening a built-in `swarm` session. Reserve built-in `swarm` for multi-vendor panels (`arena`, `interrogate`, cross-vendor judging), parallel fan-outs (`pstack-swarm`), or single-seat roles explicitly pinned to a non-parent slug. If the user's `~/.gemini/config/pstack-models.md` has no `# defaults: 3` line, an older setup wrote it: keep honoring its lines and tell the user once per session to rerun `/setup-pstack`.
 
-- Code, prose, and judgment: `claude-opus-5-5-xhigh-fast`.
-- Trivial mechanical edits: `claude-opus-5-5-high-fast`.
-- Diverse review and design panels: one runner each on `claude-fable-5-2-high`, `claude-opus-5-5-high-fast`, and `gemini-4-neon-xhigh`.
-
-**Fable 5.2 is an exception.** It runs outside a panel only when the user named it for this task or two Opus 5.5 xhigh runs of the same brief failed its check. Say which. Difficulty alone never qualifies.
-
-**Match the model to the job.** Start from the role's line or default, keep its family, and set the level the job needs. The `/setup-pstack` budget sets each role's starting level. Panel seats keep their listed level. Raise any other role one step, up to xhigh, for the hardest or subtlest work, lower it one step for judgment, and two or more steps for routine work. No role runs above xhigh. Opus 5.5 always runs its `-fast` slug. Verification always runs on the `swarm workers` model, `claude-opus-5-5-high-fast` by default. A Gemini seat runs at `gemini-4-neon-xhigh` unless its line names another level. If the Task tool rejects a slug, never pass it again. Fall back to the role's line or default, then the calling skill's fallback, then the closest valid slug of the same family, then omit `model`. Say so.
+**Match the model to the job.** Discover entitled slugs with `swarm{action:"models", all:true}` and never pass an unentitled slug or invent a `-fast` suffix. The `/setup-pstack` budget sets each pinned role's starting effort level (capped at `xhigh`). Panel seats keep their listed slugs for cross-vendor diversity. If `swarm` rejects a slug, never pass it again: fall back to the closest detected slug of the same family from `swarm{action:"models", all:true}`, or omit `model` (`inherit-parent`), and say so.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on another vendor's model.
 
@@ -107,6 +101,6 @@ Write short declarative sentences with no long dash and no colon as a connector.
 
 ## Playbooks
 
-Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
+Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into `update_steps` first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
 
 Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.

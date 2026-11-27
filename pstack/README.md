@@ -13,14 +13,14 @@
 
 This port requires **only Antigravity (`agy`)** — no external CLI wrappers, no hardcoded home paths, and no Cursor-only plugins.
 
-- Parallel workers and multi-vendor panels run natively through Antigravity's built-in `swarm` tool and `invoke_subagent`.
+- Single-seat `inherit-parent` delegations run through lightweight `invoke_subagent` (including isolated `share`/`branch` workspaces), while multi-vendor panels (`/arena`, `/interrogate`) and model-pinned fan-outs (`/pstack-swarm`) use Antigravity's built-in `swarm` tool.
 - Upstream `/swarm` is renamed to `/pstack-swarm` to avoid colliding with Antigravity's built-in `/swarm` command.
 - Cursor-only features (Cursor Automations, Bugbot, `cursor-team-kit`, Cloud Agents) are mapped to Antigravity equivalents or skipped with a one-line note per [`docs/harness/antigravity.md`](./docs/harness/antigravity.md).
 
 ## Install
 
 ```bash
-git clone https://github.com/paul-0320/pstack-antigravity.git
+git clone https://github.com/jaehunshin-git/pstack-antigravity.git
 agy plugin validate ./pstack-antigravity/pstack --strict
 agy plugin install ./pstack-antigravity/pstack
 agy plugin list
@@ -29,7 +29,7 @@ agy plugin list
 You can also validate the hosted tree before cloning:
 
 ```bash
-agy plugin validate https://github.com/paul-0320/pstack-antigravity/tree/main/pstack --strict
+agy plugin validate https://github.com/jaehunshin-git/pstack-antigravity/tree/main/pstack --strict
 ```
 
 ## Quick start

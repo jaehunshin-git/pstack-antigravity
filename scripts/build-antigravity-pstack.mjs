@@ -3,7 +3,7 @@
 // Modeled after cursor/plugins/scripts/generate-pstack-harness-trees.mjs with zero npm dependencies.
 //
 // Usage:
-//   node scripts/build-antigravity-pstack.mjs [--check] [--extra-overlay <dir>] [--out <dir>] [--default-code-seat <text>]
+//   node scripts/build-antigravity-pstack.mjs [--check] [--extra-overlay <dir>] [--out <dir>] [--default-code-seat <text>] [--rule-trigger model_decision|always_on]
 
 import {
   chmodSync,
@@ -31,6 +31,7 @@ function parseArgs(argv) {
     extraOverlay: null,
     outDir: join(ROOT, "pstack"),
     defaultCodeSeat: "your configured role model in `~/.gemini/config/pstack-models.md`",
+    ruleTrigger: "model_decision",
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -42,6 +43,12 @@ function parseArgs(argv) {
       opts.outDir = resolve(argv[++i] ?? "");
     } else if (arg === "--default-code-seat") {
       opts.defaultCodeSeat = argv[++i] ?? opts.defaultCodeSeat;
+    } else if (arg === "--rule-trigger") {
+      const value = argv[++i] ?? "";
+      if (value !== "model_decision" && value !== "always_on") {
+        throw new Error(`Invalid --rule-trigger value: ${JSON.stringify(value)} (expected "model_decision" or "always_on")`);
+      }
+      opts.ruleTrigger = value;
     } else {
       throw new Error(`Unknown argument: ${arg}`);
     }
@@ -69,6 +76,17 @@ const REWRITE_EXEMPT = new Set([
 
 const ADAPTER_WRAP_EXEMPT = new Set([
   "setup-pstack",
+]);
+
+// Core workflow skills always carry the Antigravity adapter pointer even after mechanical rewrites clean up Cursor terms.
+const ALWAYS_WRAP_SKILLS = new Set([
+  "architect",
+  "arena",
+  "figure-it-out",
+  "interrogate",
+  "poteto-help",
+  "poteto-mode",
+  "pstack-swarm",
 ]);
 
 const LINK_RE = /\]\(([^)\s]+)\)/g;
@@ -160,8 +178,8 @@ function applyMechanicalRewrites(relPath, text) {
   // 1. Rename /swarm skill to /pstack-swarm (collides with Antigravity built-in /swarm).
   if (relPath === "skills/pstack-swarm/SKILL.md") {
     out = out.replace(/^name:\s*swarm\s*$/m, "name: pstack-swarm");
-    out = out.replace(/`swarm workers`/g, "`pstack-swarm workers`");
   }
+  out = out.replace(/`swarm workers`/g, "`pstack-swarm workers`");
   out = out.replace(/(\.\.\/|\.\/|skills\/)swarm(\/|(?=\)))/g, "$1pstack-swarm$2");
   out = out.replace(/(^|[\s`("'])\/swarm(?=$|[\s`.,;:)?"'])/gm, "$1/pstack-swarm");
   out = out.replace(/the \*\*swarm\*\* skill/g, "the **pstack-swarm** skill");
@@ -169,6 +187,34 @@ function applyMechanicalRewrites(relPath, text) {
   out = out.replace(/Routed workflow skills \(`interrogate`, `swarm`\)/g, "Routed workflow skills (`interrogate`, `pstack-swarm`)");
   out = out.replace(/`arena`, `swarm`, `interrogate`/g, "`arena`, `pstack-swarm`, `interrogate`");
   out = out.replace(/`arena`, `interrogate`, `swarm`/g, "`arena`, `interrogate`, `pstack-swarm`");
+
+  // 1b. Pre-rewrite context-sensitive sentences in poteto-help/SKILL.md before global /loop and create-skill passes.
+  if (relPath === "skills/poteto-help/SKILL.md") {
+    out = out.replace(
+      "1. Install with `/add-plugin pstack` in chat, or from Customize in the sidebar.",
+      "1. Install with `agy plugin install ./pstack-antigravity/pstack` (see [guide page 1](../../docs/guide/01-setup.md)).",
+    );
+    out = out.replace(
+      "and Custom Modes and `/loop` are Cursor features, so those parts may not work there.",
+      "and Cursor Custom Modes are Cursor-specific features (Antigravity uses custom main agents and the `schedule` tool), so those parts differ across harnesses.",
+    );
+    out = out.replace(
+      "- `/loop` and `/create-skill` are Cursor built-ins.",
+      "- The `schedule` tool and `agy-customizations` skill are Antigravity built-ins (not part of pstack).",
+    );
+    out = out.replace(
+      "| An overnight run moved but finished nothing | `/loop` needs a check that can pass or fail, not a duration.",
+      "| An overnight run moved but finished nothing | The `schedule` tool needs a check that can pass or fail, not a duration.",
+    );
+    out = out.replace(
+      "Link [Cursor's skills docs](https://cursor.com/docs/skills) when this comes up.",
+      "Reference Antigravity's built-in **agy-customizations** skill when this comes up.",
+    );
+    out = out.replace(
+      'spawn it with `subagent_type: "poteto-agent"`.',
+      'spawn it with `invoke_subagent(TypeName: "poteto-agent")`.',
+    );
+  }
 
   // 2. Exact 1:1 tool, path, and config file rewrites.
   out = out.replace(/`AskQuestion`|\bAskQuestion\b/g, "`ask_question`");
@@ -179,8 +225,11 @@ function applyMechanicalRewrites(relPath, text) {
   out = out.replace(/~\/\.cursor\/plugins\//g, "~/.gemini/config/plugins/");
   out = out.replace(/\.cursor-plugin\/plugin\.json/g, "plugin.json");
   out = out.replace(/\.cursor\/worktrees\//g, "~/.gemini/antigravity/worktrees/");
+  out = out.replace(/Open a todolist /g, "Open a step checklist (`update_steps`) ");
+  out = out.replace(/Copy its steps into the todolist tool first\./g, "Copy its steps into `update_steps` first.");
+  out = out.replace(/Add its steps to the todolist /g, "Add its steps to `update_steps` ");
 
-  // 3. Unambiguous subagent calls.
+  // 3. Unambiguous subagent calls and Antigravity-native workflow skill rewrites.
   out = out.replace(
     /Spawn `Task` with `subagent_type: "comment-sicko"`/g,
     'Spawn `invoke_subagent(TypeName: "comment-sicko")`',
@@ -189,6 +238,64 @@ function applyMechanicalRewrites(relPath, text) {
     /Spawn one Task subagent with `subagent_type: generalPurpose` and `readonly: true`/g,
     'Spawn one read-only subagent with `invoke_subagent(TypeName: "research")`',
   );
+  if (relPath === "skills/pstack-swarm/SKILL.md") {
+    out = out.replace(
+      "If the rule or that line is missing, use `claude-opus-5-5-high-fast`. For `auto` or `inherit-parent`, omit `model` so the workers run on the parent model. If the Task tool rejects a slug, use the default and say so. If it rejects the default, use the closest valid slug of the same family from its error message.",
+      "If the rule or that line is missing, fall back to `pstack-swarm workers` in `rules/pstack-models.md` (default `inherit-parent`). For `auto` or `inherit-parent`, omit `model` so the workers run on the parent model. If `swarm` rejects a slug, fall back to the closest detected slug of the same family from `swarm{action:\"models\", all:true}` or omit `model`, and say so.",
+    );
+    out = out.replace(
+      'Spawn all N workers in one message with `subagent_type: generalPurpose`, `environment: "cloud"`, `run_in_background: true`, and the step 3 model, left unset for `auto` or `inherit-parent`. Use `environment: "local"` only when the worker needs access to something on the user\'s computer.',
+      'Spawn all N workers in one turn with built-in `swarm{action:"add", workspace:"branch", ...}` (passing the step 3 model slug when pinned, or omitting `model` for `auto` or `inherit-parent`; a single-seat `inherit-parent` check can use `invoke_subagent(TypeName: "poteto-agent", Workspace: "branch")`). Use `workspace:"inherit"` only when the worker needs access to the current working tree.',
+    );
+    out = out.replace(
+      "When a worker must start from a non-default pushed branch, pass `cloud_base_branch`.",
+      "When a worker must start from a non-default pushed branch, instruct the worker in its brief to check out that branch first.",
+    );
+  }
+  if (relPath === "skills/arena/SKILL.md") {
+    out = out.replace(
+      "by default `claude-fable-5-2-high`, `claude-opus-5-5-high-fast`, and `gemini-4-neon-xhigh`. An `auto` or `inherit-parent` entry is the parent model, so omit `model` and spawn `generalPurpose`. If the Task tool rejects a slug, use the nearest valid slug of the same family or drop the seat, keep at least two runners, and say so.",
+      'falling back to `arena runners` in `rules/pstack-models.md` (run `/setup-pstack` to pin multi-vendor slugs detected via `swarm{action:"models", all:true}`). An `auto` or `inherit-parent` entry runs on the parent session model, so omit `model` on the `swarm` worker. If `swarm` rejects a slug, use the nearest detected slug of the same family from `swarm{action:"models", all:true}` or drop the seat, keep at least two runners, and say so.',
+    );
+    out = out.replace(
+      "Spawn all N subagents in one message with `run_in_background: true`",
+      'Spawn all N workers in one turn with built-in `swarm{action:"add", workspace:"branch", ...}` (workers run in the background by default)',
+    );
+    out = out.replace(
+      "by default `claude-opus-5-5-high-fast`, `gemini-4-neon-xhigh`.",
+      'falling back to `arena cross-judge pool` in `rules/pstack-models.md` (default `auto`, picking the top detected slug from another vendor family via `swarm{action:"models", all:true}`).',
+    );
+    out = out.replace(
+      "If the Task tool rejects a slug, use the nearest valid slug of the same family, then the next such entry, or skip the judge, and say so.",
+      'If `swarm` rejects a slug, use the nearest detected slug of the same family from `swarm{action:"models", all:true}`, then the next such entry, or skip the judge, and say so.',
+    );
+  }
+  if (relPath === "skills/interrogate/SKILL.md") {
+    out = out.replace(
+      "Spawn each adversary as `generalPurpose`.",
+      'Spawn each adversary as a built-in `swarm` worker with `workspace:"branch"` (passing its configured model slug, or omitting `model` for `auto`/`inherit-parent`).',
+    );
+  }
+  if (relPath === "skills/poteto-mode/SKILL.md") {
+    out = out.replace(
+      '**Use `subagent_type: "poteto-agent"` for any subagent you spawn directly inside a playbook step.** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`interrogate`, `pstack-swarm`) set their own `subagent_type`. Respect it.',
+      '**Use `invoke_subagent(TypeName: "poteto-agent")` for single-seat playbook delegations (and built-in `swarm` when pinning a specific model slug or running multi-vendor panels).** The chat that receives `/poteto-mode` runs the playbook itself. Routed workflow skills (`arena`, `interrogate`, `pstack-swarm`) set their own worker layout. Respect it.',
+    );
+    out = out.replace(
+      /\*\*Defaults for every `Task` call\.\*\*[\s\S]*?then omit `model`\. Say so\./,
+      [
+        "**Defaults for every worker spawn.** Workers run in the background by default; pass file pointers rather than inlined context, and check `~/.gemini/config/pstack-models.md` first (falling back to `rules/pstack-models.md`). Each code playbook reads its own role line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and routine or verification fan-outs read `pstack-swarm workers`. When a single-seat role resolves to `inherit-parent` or `auto`, run it via lightweight `invoke_subagent(TypeName: \"poteto-agent\", Workspace: \"inherit\"|\"share\"|\"branch\")` instead of opening a built-in `swarm` session. Reserve built-in `swarm` for multi-vendor panels (`arena`, `interrogate`, cross-vendor judging), parallel fan-outs (`pstack-swarm`), or single-seat roles explicitly pinned to a non-parent slug. If the user's `~/.gemini/config/pstack-models.md` has no `# defaults: 3` line, an older setup wrote it: keep honoring its lines and tell the user once per session to rerun `/setup-pstack`.",
+        "",
+        "**Match the model to the job.** Discover entitled slugs with `swarm{action:\"models\", all:true}` and never pass an unentitled slug or invent a `-fast` suffix. The `/setup-pstack` budget sets each pinned role's starting effort level (capped at `xhigh`). Panel seats keep their listed slugs for cross-vendor diversity. If `swarm` rejects a slug, never pass it again: fall back to the closest detected slug of the same family from `swarm{action:\"models\", all:true}`, or omit `model` (`inherit-parent`), and say so.",
+      ].join("\n"),
+    );
+  }
+  if (relPath === "skills/poteto-mode/playbooks/eval.md") {
+    out = out.replace(
+      "An agent that only dispatches, polls, or packs results runs on `claude-opus-5-5-medium-fast`.",
+      'An agent that only dispatches, polls, or packs results runs on a lightweight/medium-effort seat (`invoke_subagent` with `Model: "flash"` or the `pstack-swarm workers` role).',
+    );
+  }
 
   // 4. Built-in skill & loop rewrites.
   out = out.replace(
@@ -203,6 +310,7 @@ function applyMechanicalRewrites(relPath, text) {
     /^- `\/loop` is Cursor's built-in wake mechanism, not a pstack skill\./gm,
     "- The `schedule` tool is Antigravity's built-in wake mechanism, not a pstack skill.",
   );
+  out = out.replace(/Cursor's `\/loop` command/g, "Antigravity's `schedule` tool");
   out = out.replace(/Give `\/loop` /g, "Give the `schedule` tool ");
   out = out.replace(/gives `\/loop` /g, "gives the `schedule` tool ");
   out = out.replace(/give `\/loop` /g, "give the `schedule` tool ");
@@ -220,8 +328,16 @@ function applyMechanicalRewrites(relPath, text) {
     "Don't read chats outside this workspace's matching transcript list.",
   );
   out = out.replace(
-    /Do not glob across `~\/\.cursor\/projects\/\*\/`\./g,
-    "Do not read chats outside this workspace's matching transcript list.",
+    /Do not glob across `~\/\.cursor\/projects\/\*\/`([.,])/g,
+    "Do not read chats outside this workspace's matching transcript list$1",
+  );
+  out = out.replace(
+    /under the active workspace's `agent-transcripts\/` directory \(the system prompt names (?:the|this) path/g,
+    "from this workspace's matching Antigravity transcripts under `~/.gemini/antigravity*/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (see `docs/harness/antigravity.md`",
+  );
+  out = out.replace(
+    /The system prompt names the workspace's `agent-transcripts\/` directory\. Use only that path\./g,
+    "Find this workspace's matching transcripts under `~/.gemini/antigravity*/brain/<conversation-id>/.system_generated/logs/transcript.jsonl` per `docs/harness/antigravity.md`. Use only those matching transcripts.",
   );
 
   // 6. Code playbook default seat phrase (configurable for local profiles via --default-code-seat).
@@ -240,7 +356,7 @@ function applyMechanicalRewrites(relPath, text) {
         "In a terminal, clone the Antigravity port repository and install the plugin:",
         "",
         "```bash",
-        "git clone https://github.com/paul-0320/pstack-antigravity.git",
+        "git clone https://github.com/jaehunshin-git/pstack-antigravity.git",
         "agy plugin validate ./pstack-antigravity/pstack --strict",
         "agy plugin install ./pstack-antigravity/pstack",
         "agy plugin list",
@@ -321,6 +437,18 @@ function buildTree() {
     }
   }
 
+  // 3b. Optional --rule-trigger always_on override for rules/pstack-models.md.
+  const modelRulePath = "rules/pstack-models.md";
+  if (OPTS.ruleTrigger === "always_on" && files.has(modelRulePath) && !extraOverlayFiles.has(modelRulePath)) {
+    const ruleText = files.get(modelRulePath).bytes.toString("utf8")
+      .replace(/^trigger:\s*model_decision\s*$/m, "trigger: always_on")
+      .replace(
+        "**Scope.** This file uses `trigger: model_decision` so Antigravity loads it only when a pstack skill is active. Do not apply it to unrelated chats.",
+        "**Scope.** Built with `--rule-trigger always_on` so Antigravity loads these rules unconditionally in every chat. Apply them only when a pstack skill is active.",
+      );
+    files.get(modelRulePath).bytes = Buffer.from(ruleText, "utf8");
+  }
+
   // 4. Inject Cursor-only warning in make-bot-ui/SKILL.md without duplicating upstream prose.
   const makeBotPath = "skills/make-bot-ui/SKILL.md";
   if (files.has(makeBotPath) && !extraOverlayFiles.has(makeBotPath)) {
@@ -381,9 +509,9 @@ function buildTree() {
       }
     }
 
-    if (used.size > 0) {
+    if (used.size > 0 || ALWAYS_WRAP_SKILLS.has(skill)) {
       if (!/^# /m.test(skillMdText)) {
-        problems.push(`${skillMdPath} uses Cursor terms (${[...used].join(", ")}) but has no H1 heading`);
+        problems.push(`${skillMdPath} needs Antigravity adapter pointer (${[...used].join(", ") || "core workflow"}) but has no H1 heading`);
       } else {
         wrapSkills.add(skill);
       }

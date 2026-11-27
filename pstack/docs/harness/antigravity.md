@@ -1,14 +1,14 @@
 # pstack in Antigravity
 
-This plugin is an unofficial Antigravity port of [upstream pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan). Most skills keep upstream Cursor terminology so updates stay traceable and easy to regenerate. Read this file once per session, then map every Cursor name in a skill using the tables below.
+This plugin is an unofficial Antigravity port of [upstream pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT, Lauren Tan). Read this file once per session, and also read `~/.gemini/config/pstack-models.md` (falling back to [`rules/pstack-models.md`](../../rules/pstack-models.md)) before spawning any worker or subagent, then map any remaining Cursor name in a skill using the tables below.
 
-`<pstack>` means the installed plugin directory (by default `~/.gemini/config/plugins/pstack`). Resolve bundled skills and guides relative to `<pstack>` and never assume a hardcoded home path. If a Cursor field has no row below, drop it and note that you dropped it. Never pass a field or value that an Antigravity tool schema rejects.
+`<pstack>` means the installed plugin directory (workspace `.agents/plugins/<dir>` if installed there, otherwise `~/.gemini/config/plugins/<dir>`, defaulting to `~/.gemini/config/plugins/pstack`). Resolve bundled skills and guides relative to `<pstack>` and never assume a hardcoded home path. If a Cursor field has no row below, drop it and note that you dropped it. Never pass a field or value that an Antigravity tool schema rejects.
 
 ## Tools
 
 | Upstream Cursor | Antigravity |
 | --- | --- |
-| `Task` | Use Antigravity's built-in `swarm` tool (`swarm{action:"add", name, model, workspace:"share"\|"branch"\|"inherit", brief}`) for isolated parallel workers and model-pinned seats, or `invoke_subagent` (`poteto-agent`, `comment-sicko`, `research`, `browser`, `image-generator`) for helper delegates. |
+| `Task` | Use `invoke_subagent` (`poteto-agent`, `comment-sicko`, `research`, `browser`, `image-generator`, with `Workspace: "inherit"\|"share"\|"branch"`) by default for single-seat `inherit-parent`/`auto` delegations and helpers. Reserve built-in `swarm` (`swarm{action:"add", name, model, workspace:"share"\|"branch"\|"inherit", brief}`) for multi-vendor panels (`/arena`, `/interrogate`, cross-vendor judging), parallel fan-out coordination (`/pstack-swarm`), or single-seat roles explicitly pinned to a non-parent model slug. |
 | `AskQuestion` | `ask_question`. Set `is_multi_select: true` where multiple choices are allowed. In headless `agy -p` runs, ask in plain text. |
 | Open a todolist, or copy steps into the todolist tool (`todolist`) | Use `update_steps` when available, or write a task-list markdown artifact in the conversation's artifact directory (`~/.gemini/antigravity/brain/<conversation-id>/`) or `scratch/` with `write_file` and update it with `edit_file`. |
 | Run another pstack skill (`/name` or "the **name** skill") | `read_file` `<pstack>/skills/<name>/SKILL.md` and follow it. Antigravity does not prefix plugin commands, so tell the user `/<name>`. Note that upstream `/swarm` is renamed to `/pstack-swarm` (`skills/pstack-swarm/SKILL.md`) to avoid colliding with Antigravity's built-in `/swarm`. |
@@ -20,12 +20,12 @@ This plugin is an unofficial Antigravity port of [upstream pstack](https://githu
 
 | Upstream Cursor | Antigravity |
 | --- | --- |
-| `subagent_type: generalPurpose` | `invoke_subagent(TypeName: "poteto-agent")` for playbook delegates, or a built-in `swarm` worker (`swarm{action:"add", ...}`). |
+| `subagent_type: generalPurpose` | `invoke_subagent(TypeName: "poteto-agent")` for single-seat `inherit-parent`/`auto` delegates, or a built-in `swarm` worker (`swarm{action:"add", ...}`) when pinning a specific model slug or running a multi-vendor panel. |
 | `poteto-agent`, `comment-sicko` | `invoke_subagent(TypeName: "poteto-agent")`, `invoke_subagent(TypeName: "comment-sicko")`. Both are defined in `<pstack>/agents/`. |
 | The `model:` line in `poteto-agent` | `agents/poteto-agent.md` sets `model: inherit`. To pin a specific model slug (for example in `arena`, `interrogate`, or `pstack-swarm`), use a built-in `swarm` worker with `model: "<slug>"`. |
-| `readonly: true` | `swarm{action:"add", workspace:"inherit", ...}` with a brief stating "do not create, edit, or delete files" (verify `git status` afterward), or `invoke_subagent(TypeName: "research")`. |
-| `readonly: false` | `swarm{action:"add", workspace:"share", ...}` or `invoke_subagent(TypeName: "poteto-agent", Workspace: "share")`. |
-| `environment: "cloud"` | An isolated workspace: `swarm` or `invoke_subagent` with `workspace:"branch"` (a full clone including uncommitted changes). Name the branch or commit the worker should check out. |
+| `readonly: true` | `invoke_subagent(TypeName: "research")` for single-seat read-only checks, or `swarm{action:"add", workspace:"inherit", ...}` with a brief stating "do not create, edit, or delete files" (verify `git status` afterward) when a specific model slug is required. |
+| `readonly: false` | `invoke_subagent(TypeName: "poteto-agent", Workspace: "share")` for `inherit-parent`/`auto`, or `swarm{action:"add", workspace:"share", ...}` when pinning a model slug. |
+| `environment: "cloud"` | An isolated workspace: `invoke_subagent` with `Workspace: "branch"` for `inherit-parent`/`auto`, or `swarm` with `workspace:"branch"` for model-pinned seats and multi-vendor panels (full clone including uncommitted changes). Name the branch or commit the worker should check out. |
 | `environment: "local"` | `workspace:"inherit"`. |
 | `cloud_base_branch: <b>` | Instruct the worker in its brief to check out `<b>` first. |
 | `run_in_background: true` | Omit. Both built-in `swarm` workers and `invoke_subagent` run in the background by default; stop calling tools and wait for completion notifications. |

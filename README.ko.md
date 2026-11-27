@@ -6,15 +6,15 @@
 
 ## 주요 특징
 
-- **순수 Antigravity 기반**: Antigravity(`agy`)만 있으면 동작한다. 병렬 작업과 멀티벤더 패널은 Antigravity 내장 `swarm` 도구와 `invoke_subagent`로 실행하며, 외부 CLI 래퍼나 특정 머신 경로를 요구하지 않는다.
+- **순수 Antigravity 기반**: Antigravity(`agy`)만 있으면 동작한다. 단일 좌석 `inherit-parent` 위임은 경량 `invoke_subagent`(`Workspace: "share"`/`"branch"` 격리 포함)로 실행하고, 멀티벤더 패널(`/arena`, `/interrogate`)과 모델 고정 팬아웃(`/pstack-swarm`)에만 Antigravity 내장 `swarm` 도구를 사용해 불필요한 쿼터·오버헤드를 줄인다.
 - **`/swarm` 명령 충돌 회피**: Antigravity 내장 `/swarm` 명령과 겹치지 않도록 업스트림 `/swarm` 스킬을 `/pstack-swarm`으로 개명한다.
-- **업데이트해도 유지되는 모델 설정**: `/setup-pstack`이 계정에서 쓸 수 있는 모델(`swarm{action:"models", all:true}` / `agy models`)을 감지해 플러그인 폴더 밖의 `~/.gemini/config/pstack-models.md`에 저장한다. 플러그인을 재설치하거나 업데이트해도 개인 모델 선택이 덮어쓰이지 않는다.
+- **업데이트해도 유지되는 모델 설정**: `/setup-pstack`이 계정에서 쓸 수 있는 모델(`swarm{action:"models", all:true}` / `agy models`)을 감지해 단일 좌석은 `inherit-parent`, 패널 역할은 멀티벤더 슬러그로 제안하고 플러그인 폴더 밖의 `~/.gemini/config/pstack-models.md`에 저장한다. 플러그인을 재설치하거나 업데이트해도 개인 모델 선택이 덮어쓰이지 않는다.
 - **재현 가능한 업스트림 동기화**: `upstream/pstack/`에는 업스트림 원본을 그대로 두고 `overlay/`에는 Antigravity 전용 파일 8개만 유지한다. `scripts/build-antigravity-pstack.mjs`가 `pstack/` 완성본을 결정적으로 생성하며, 업스트림에 번역표가 빠진 Cursor 도구나 깨진 링크가 생기면 빌드를 실패시킨다.
 
 ## 설치
 
 ```bash
-git clone https://github.com/paul-0320/pstack-antigravity.git
+git clone https://github.com/jaehunshin-git/pstack-antigravity.git
 agy plugin validate ./pstack-antigravity/pstack --strict
 agy plugin install ./pstack-antigravity/pstack
 agy plugin list
@@ -23,7 +23,7 @@ agy plugin list
 클론 전에 GitHub에 올라간 플러그인을 먼저 검증할 수 있다.
 
 ```bash
-agy plugin validate https://github.com/paul-0320/pstack-antigravity/tree/main/pstack --strict
+agy plugin validate https://github.com/jaehunshin-git/pstack-antigravity/tree/main/pstack --strict
 ```
 
 ## 빠른 시작
@@ -73,11 +73,12 @@ node scripts/lint-port.mjs --with-agy
 
 ## 사용자 커스텀 오버레이 빌드
 
-이 포트 위에 개인·팀 전용 워크플로 오버레이를 얹어 쓰려면 `--extra-overlay`와 `--out` 옵션으로 Antigravity 플러그인 폴더에 바로 빌드한다.
+이 포트 위에 개인·팀 전용 워크플로 오버레이를 얹어 쓰려면 `--extra-overlay`와 `--out` 옵션으로 Antigravity 플러그인 폴더에 바로 빌드한다. `rules/pstack-models.md`를 온디맨드(`model_decision`) 대신 항상 로드되도록 빌드하려면 `--rule-trigger always_on` 옵션을 함께 전달할 수 있다.
 
 ```bash
 node scripts/build-antigravity-pstack.mjs \
   --extra-overlay ~/.gemini/config/my-pstack-overlay \
+  --rule-trigger model_decision \
   --out ~/.gemini/config/plugins/pstack
 agy plugin validate ~/.gemini/config/plugins/pstack --strict
 ```
@@ -85,5 +86,5 @@ agy plugin validate ~/.gemini/config/plugins/pstack --strict
 ## 저작권 및 라이선스
 
 - 업스트림 `pstack`은 [MIT 라이선스](./LICENSE)를 따르며 저작권은 Lauren Tan(2026)에게 있다.
-- 이 저장소의 Antigravity 포팅 스크립트와 오버레이 파일 역시 동일한 [MIT 라이선스](./LICENSE)로 배포한다.
+- [paul-0320/pstack-antigravity](https://github.com/paul-0320/pstack-antigravity)를 기반으로 포크했다. 이 저장소의 Antigravity 포팅 스크립트와 오버레이 파일 역시 동일한 [MIT 라이선스](./LICENSE)로 배포한다.
 - 이 프로젝트는 독립적인 커뮤니티 포트이며 Cursor, Lauren Tan, Google과 제휴하거나 공식 보증을 받지 않는다.

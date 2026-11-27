@@ -6,15 +6,15 @@
 
 ## Highlights
 
-- **Pure Antigravity baseline:** Requires only Antigravity (`agy`). Multi-agent workflows and multi-vendor panels run natively through Antigravity's built-in `swarm` tool and `invoke_subagent` — no external CLI wrappers or hardcoded home paths.
+- **Pure Antigravity baseline:** Requires only Antigravity (`agy`). Single-seat `inherit-parent` delegations run via lightweight `invoke_subagent` (supporting `Workspace: "share"` / `"branch"` isolation), while multi-vendor panels (`/arena`, `/interrogate`) and model-pinned fan-outs (`/pstack-swarm`) use Antigravity's built-in `swarm` tool — no external CLI wrappers or hardcoded home paths.
 - **No `/swarm` command collision:** Renames upstream `/swarm` to `/pstack-swarm` so it does not collide with Antigravity's built-in `/swarm`.
-- **Update-safe model config (drop-in override):** `/setup-pstack` detects models entitled in your account (`swarm{action:"models", all:true}` / `agy models`) and writes your preferences to `~/.gemini/config/pstack-models.md`, outside the plugin directory. Reinstalling or updating `pstack` preserves your choices.
+- **Update-safe model config (drop-in override):** `/setup-pstack` detects models entitled in your account (`swarm{action:"models", all:true}` / `agy models`), recommends `inherit-parent` for single-seat roles (avoiding unnecessary `swarm` quota overhead) and multi-vendor slugs for panels, and writes your preferences to `~/.gemini/config/pstack-models.md`, outside the plugin directory. Reinstalling or updating `pstack` preserves your choices.
 - **Reproducible upstream sync:** `upstream/pstack/` stays unmodified on the `upstream` vendor branch, while `overlay/` holds only 8 Antigravity-specific files. `scripts/build-antigravity-pstack.mjs` deterministically builds `pstack/` and fails if an upstream release adds an unmapped Cursor tool name or dangling link.
 
 ## Install
 
 ```bash
-git clone https://github.com/paul-0320/pstack-antigravity.git
+git clone https://github.com/jaehunshin-git/pstack-antigravity.git
 agy plugin validate ./pstack-antigravity/pstack --strict
 agy plugin install ./pstack-antigravity/pstack
 agy plugin list
@@ -23,7 +23,7 @@ agy plugin list
 Validate the hosted plugin before cloning:
 
 ```bash
-agy plugin validate https://github.com/paul-0320/pstack-antigravity/tree/main/pstack --strict
+agy plugin validate https://github.com/jaehunshin-git/pstack-antigravity/tree/main/pstack --strict
 ```
 
 ## Quick start
@@ -73,11 +73,12 @@ node scripts/lint-port.mjs --with-agy
 
 ## Custom local overlay builds
 
-If you maintain local workflow overrides on top of this port, pass `--extra-overlay` and `--out` to build directly into your Antigravity plugins folder without forking the generated tree:
+If you maintain local workflow overrides on top of this port, pass `--extra-overlay` and `--out` to build directly into your Antigravity plugins folder without forking the generated tree. You can also pass `--rule-trigger always_on` if you prefer `rules/pstack-models.md` to load unconditionally instead of on-demand (`model_decision`):
 
 ```bash
 node scripts/build-antigravity-pstack.mjs \
   --extra-overlay ~/.gemini/config/my-pstack-overlay \
+  --rule-trigger model_decision \
   --out ~/.gemini/config/plugins/pstack
 agy plugin validate ~/.gemini/config/plugins/pstack --strict
 ```
@@ -85,5 +86,5 @@ agy plugin validate ~/.gemini/config/plugins/pstack --strict
 ## Attribution and license
 
 - Upstream `pstack` is licensed under the [MIT License](./LICENSE), Copyright (c) 2026 Lauren Tan.
-- Antigravity port automation and overlay files in this repository are likewise licensed under the [MIT License](./LICENSE).
+- Forked from [paul-0320/pstack-antigravity](https://github.com/paul-0320/pstack-antigravity). Antigravity port automation and overlay files in this repository are likewise licensed under the [MIT License](./LICENSE).
 - This project is independent and is not affiliated with or endorsed by Cursor, Lauren Tan, or Google.
